@@ -1,0 +1,19 @@
+@baseUrl = http://localhost:3001/api/v1
+
+### 1. SUCCESS: an allowed origin. Expect 200 and these response headers:
+###    Access-Control-Allow-Origin: http://localhost:5173
+###    Access-Control-Expose-Headers: X-Total-Count,X-Request-Id
+GET {{baseUrl}}/products?page=1&limit=5
+Origin: http://localhost:5173
+
+### 2. FAILURE: an origin that is NOT on the list. The status is still 200 (REST Client is not a browser),
+###    but there must be NO Access-Control-Allow-Origin header, so a real browser would refuse to show the data
+GET {{baseUrl}}/products?page=1&limit=5
+Origin: http://evil.example.com
+
+### 3. SUCCESS: the browser's "preflight" question. Expect 204 and headers
+###    Access-Control-Allow-Origin, Access-Control-Allow-Methods and Access-Control-Allow-Headers
+OPTIONS {{baseUrl}}/products
+Origin: http://localhost:5173
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: content-type

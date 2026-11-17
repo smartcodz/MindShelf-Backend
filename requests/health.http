@@ -1,0 +1,16 @@
+@baseUrl = http://localhost:3001/api/v1
+
+### 1. SUCCESS: list all active books. Expect 200 and an array of 24 books, ordered by id
+GET {{baseUrl}}/products
+
+### 2. SUCCESS: one book. Expect 200 and the book "Naira Smart: A Practical Money Guide"
+GET {{baseUrl}}/products/9
+
+### 3. FAILURE: a book that does not exist. Expect 404 and code NOT_FOUND
+GET {{baseUrl}}/products/9999
+
+### 4. FAILURE: an id that is not a number. Expect 400 and code VALIDATION_ERROR
+GET {{baseUrl}}/products/abc
+
+### 5. FAILURE: an id too large for Postgres. Expect 400 (NOT a 500) and "The book id is too large."
+GET {{baseUrl}}/products/3000000000

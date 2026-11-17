@@ -1,0 +1,22 @@
+@baseUrl = http://localhost:3001/api/v1
+
+### 1. SUCCESS: all published events. Expect 200, 6 events, dates from 2026-12-05 to 2027-02-06
+GET {{baseUrl}}/events
+
+### 2. SUCCESS: only upcoming events. Expect 200 (today is 2026-11-17, so all 6 are still upcoming)
+GET {{baseUrl}}/events?upcoming=true
+
+### 3. SUCCESS: one event. Expect 200 and "Money Mastery for Families"
+GET {{baseUrl}}/events/1
+
+### 4. FAILURE: an event that does not exist. Expect 404 and code NOT_FOUND
+GET {{baseUrl}}/events/999
+
+### 5. FAILURE: an id that is not a number. Expect 400 and "The event id must be a whole number like 5."
+GET {{baseUrl}}/events/abc
+
+### 6. FAILURE: a wrong value for upcoming. Expect 400 and code VALIDATION_ERROR
+GET {{baseUrl}}/events?upcoming=maybe
+
+### 7. FAILURE: an unknown query parameter. Expect 400 and code VALIDATION_ERROR
+GET {{baseUrl}}/events?sort=date

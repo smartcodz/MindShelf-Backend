@@ -1,0 +1,331 @@
+{
+  "products": [
+    {
+      "id": 1,
+      "name": "Walking in Quiet Faith",
+      "price": 5500,
+      "category": "Christian Books",
+      "image": "",
+      "description": "Short, honest reflections on trusting God when life feels slow and unclear. A calm read for early mornings.",
+      "rating": 4.7,
+      "stock": 24
+    },
+    {
+      "id": 21,
+      "name": "King James Bible, Large Print Edition",
+      "price": 12500,
+      "category": "Bibles",
+      "image": "",
+      "description": "A classic King James text set in large, easy-to-read type. A good everyday Bible for home, church and gifts.",
+      "rating": 5,
+      "stock": 15
+    },
+    {
+      "id": 22,
+      "name": "NKJV Study Bible for Everyday Readers",
+      "price": 18500,
+      "category": "Bibles",
+      "image": "",
+      "description": "A study edition with notes, maps and cross-references written in plain language. Helps new and mature readers understand what they read.",
+      "rating": 5,
+      "stock": 8
+    },
+    {
+      "id": 23,
+      "name": "Compact Pocket Bible, New Living Translation",
+      "price": 7500,
+      "category": "Bibles",
+      "image": "",
+      "description": "A slim pocket-size Bible in clear modern English. Fits in a bag or jacket, so it can go to work and travel with you.",
+      "rating": 4,
+      "stock": 3
+    },
+    {
+      "id": 24,
+      "name": "Teen Devotional Study Bible",
+      "price": 14000,
+      "category": "Bibles",
+      "image": "",
+      "description": "A Bible made for teenagers, with short daily devotionals and real-life questions beside the text. Built to make the Word feel close to everyday life.",
+      "rating": 4,
+      "stock": 10
+    },
+    {
+      "id": 2,
+      "name": "The Prayer Journal Companion",
+      "price": 4500,
+      "category": "Christian Books",
+      "image": "",
+      "description": "A guided journal with weekly prayer prompts and space to record answered prayers. Helps you build a steady prayer habit.",
+      "rating": 4.6,
+      "stock": 30
+    },
+    {
+      "id": 3,
+      "name": "Grace for the Weary Season",
+      "price": 6000,
+      "category": "Christian Books",
+      "image": "",
+      "description": "Encouraging stories and scripture for anyone carrying a heavy load. Each chapter ends with a simple prayer.",
+      "rating": 4.8,
+      "stock": 18
+    },
+    {
+      "id": 4,
+      "name": "Anchored: Devotions for Hard Days",
+      "price": 5000,
+      "category": "Christian Books",
+      "image": "",
+      "description": "Thirty short devotions for moments of fear, loss and waiting. Easy to read in five minutes.",
+      "rating": 4.5,
+      "stock": 3
+    },
+    {
+      "id": 5,
+      "name": "Lead From the Second Row",
+      "price": 8500,
+      "category": "Leadership",
+      "image": "",
+      "description": "You do not need a title to lead. Learn how to influence your team, your church and your workplace from where you stand.",
+      "rating": 4.6,
+      "stock": 15
+    },
+    {
+      "id": 6,
+      "name": "The Listening Leader",
+      "price": 9000,
+      "category": "Leadership",
+      "image": "",
+      "description": "Practical ways to hear your people, ask better questions and make fair decisions. Includes meeting-ready checklists.",
+      "rating": 4.7,
+      "stock": 12
+    },
+    {
+      "id": 7,
+      "name": "Build Teams That Last",
+      "price": 10500,
+      "category": "Leadership",
+      "image": "",
+      "description": "A clear guide to choosing, training and keeping good people. Written for small businesses and ministries.",
+      "rating": 4.4,
+      "stock": 20
+    },
+    {
+      "id": 8,
+      "name": "Decisions Under Pressure",
+      "price": 9500,
+      "category": "Leadership",
+      "image": "",
+      "description": "A simple framework for staying calm and choosing well when time is short and the stakes are high.",
+      "rating": 4.5,
+      "stock": 0
+    },
+    {
+      "id": 9,
+      "name": "Naira Smart: A Practical Money Guide",
+      "price": 7500,
+      "category": "Finance",
+      "image": "",
+      "description": "Budgeting, saving and protecting your money in a changing economy. Plain language and real examples from everyday life.",
+      "rating": 4.8,
+      "stock": 40
+    },
+    {
+      "id": 10,
+      "name": "Save First, Spend Wisely",
+      "price": 6500,
+      "category": "Finance",
+      "image": "",
+      "description": "Build a saving habit with any income. Learn the simple order of paying yourself, your bills and your wants.",
+      "rating": 4.6,
+      "stock": 28
+    },
+    {
+      "id": 11,
+      "name": "Debt-Free Step by Step",
+      "price": 8000,
+      "category": "Finance",
+      "image": "",
+      "description": "A realistic plan for clearing loans and avoiding new ones. Includes worksheets you can fill in as you read.",
+      "rating": 4.7,
+      "stock": 22
+    },
+    {
+      "id": 12,
+      "name": "Grow Your First Million",
+      "price": 11000,
+      "category": "Finance",
+      "image": "",
+      "description": "An introduction to investing, side income and long-term thinking. Written for beginners who want a clear starting point.",
+      "rating": 4.3,
+      "stock": 2
+    },
+    {
+      "id": 13,
+      "name": "Two Hearts, One Plan",
+      "price": 7000,
+      "category": "Marriage",
+      "image": "",
+      "description": "Help couples agree on money, family and goals. Each chapter has questions to discuss together.",
+      "rating": 4.7,
+      "stock": 16
+    },
+    {
+      "id": 14,
+      "name": "Talk Before You Argue",
+      "price": 6500,
+      "category": "Marriage",
+      "image": "",
+      "description": "Learn calm ways to raise problems and solve them as a team. Short chapters with real conversation examples.",
+      "rating": 4.6,
+      "stock": 25
+    },
+    {
+      "id": 15,
+      "name": "The First Five Years",
+      "price": 8500,
+      "category": "Marriage",
+      "image": "",
+      "description": "What to expect, and how to grow together, in the early years of marriage. Useful for newlyweds and engaged couples.",
+      "rating": 4.8,
+      "stock": 10
+    },
+    {
+      "id": 16,
+      "name": "Rekindle: Keeping Love Alive",
+      "price": 7500,
+      "category": "Marriage",
+      "image": "",
+      "description": "Simple weekly habits that bring back friendship, laughter and trust. Ideas for busy couples and parents.",
+      "rating": 4.5,
+      "stock": 14
+    },
+    {
+      "id": 17,
+      "name": "Small Habits, Big Change",
+      "price": 6000,
+      "category": "Self-Development",
+      "image": "",
+      "description": "Start tiny, stay consistent and watch your life shift. A beginner-friendly guide to building habits that last.",
+      "rating": 4.7,
+      "stock": 35
+    },
+    {
+      "id": 18,
+      "name": "Focus in a Noisy World",
+      "price": 7000,
+      "category": "Self-Development",
+      "image": "",
+      "description": "Take back your attention from your phone and your to-do list. Practical routines for deep, useful work.",
+      "rating": 4.5,
+      "stock": 19
+    },
+    {
+      "id": 19,
+      "name": "Rise Early, Think Clearly",
+      "price": 5500,
+      "category": "Self-Development",
+      "image": "",
+      "description": "A gentle plan for better mornings, better sleep and a calmer mind. No extreme routines needed.",
+      "rating": 4.2,
+      "stock": 26
+    },
+    {
+      "id": 20,
+      "name": "Becoming Who You Meant to Be",
+      "price": 9500,
+      "category": "Self-Development",
+      "image": "",
+      "description": "Discover your strengths, set honest goals and take the next brave step. Includes reflection exercises in every chapter.",
+      "rating": 4.6,
+      "stock": 13
+    }
+  ],
+  "events": [
+    {
+      "id": 1,
+      "title": "Money Mastery for Families",
+      "type": "Seminar",
+      "topic": "Finance",
+      "date": "2026-12-05",
+      "time": "10:00 AM",
+      "venue": "MindShelf Learning Hall, Ibadan (placeholder venue)",
+      "mode": "In person",
+      "price": 5000,
+      "description": "A practical half-day on budgeting, saving and talking about money as a family. You leave with a simple monthly plan you can start using the same week.",
+      "image": "https://picsum.photos/seed/mindshelf-event-1/800/450",
+      "spotsLeft": 40
+    },
+    {
+      "id": 2,
+      "title": "Marriage Foundations Workshop",
+      "type": "Workshop",
+      "topic": "Marriage",
+      "date": "2026-12-12",
+      "time": "4:00 PM",
+      "venue": "Zoom",
+      "mode": "Online",
+      "price": 3000,
+      "description": "A guided online workshop for engaged and newly married couples on communication, expectations and shared goals. Couples join together from home.",
+      "image": "https://picsum.photos/seed/mindshelf-event-2/800/450",
+      "spotsLeft": 100
+    },
+    {
+      "id": 3,
+      "title": "Healthy Relationships for Young Adults",
+      "type": "Seminar",
+      "topic": "Relationships",
+      "date": "2026-12-19",
+      "time": "11:00 AM",
+      "venue": "Community Hall, Lagos (placeholder venue)",
+      "mode": "In person",
+      "price": 0,
+      "description": "A free seminar on choosing friends, setting boundaries and building relationships that last. Open to everyone aged 18 and above.",
+      "image": "https://picsum.photos/seed/mindshelf-event-3/800/450",
+      "spotsLeft": 60
+    },
+    {
+      "id": 4,
+      "title": "Start and Grow Your Small Business",
+      "type": "Training",
+      "topic": "Entrepreneurship",
+      "date": "2027-01-16",
+      "time": "9:00 AM",
+      "venue": "MindShelf Learning Hall, Ibadan (placeholder venue)",
+      "mode": "In person",
+      "price": 15000,
+      "description": "A full-day training on finding customers, pricing fairly and keeping simple records. Bring your business idea or your current business.",
+      "image": "https://picsum.photos/seed/mindshelf-event-4/800/450",
+      "spotsLeft": 25
+    },
+    {
+      "id": 5,
+      "title": "Budget Reset: Online Money Training",
+      "type": "Training",
+      "topic": "Finance",
+      "date": "2027-01-30",
+      "time": "7:00 PM",
+      "venue": "Zoom",
+      "mode": "Online",
+      "price": 5000,
+      "description": "Two evening sessions to reset your budget for the new year and plan how to clear debt. Includes a downloadable worksheet.",
+      "image": "https://picsum.photos/seed/mindshelf-event-5/800/450",
+      "spotsLeft": 0
+    },
+    {
+      "id": 6,
+      "title": "Rise: Personal Development Conference",
+      "type": "Conference",
+      "topic": "Personal Development",
+      "date": "2027-02-06",
+      "time": "9:00 AM",
+      "venue": "Conference Centre, Abuja (placeholder venue)",
+      "mode": "In person",
+      "price": 20000,
+      "description": "A one-day conference on habits, focus and purpose with speakers, panel talks and small group sessions. Lunch is included.",
+      "image": "https://picsum.photos/seed/mindshelf-event-6/800/450",
+      "spotsLeft": 3
+    }
+  ],
+  "registrations": []
+}

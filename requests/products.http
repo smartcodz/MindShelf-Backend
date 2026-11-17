@@ -1,0 +1,49 @@
+@baseUrl = http://localhost:3001/api/v1
+
+### 1. SUCCESS: list all active books. Expect 200, 24 books ordered by id, header X-Total-Count: 24
+GET {{baseUrl}}/products
+
+### 2. SUCCESS: one book. Expect 200 and "Naira Smart: A Practical Money Guide"
+GET {{baseUrl}}/products/9
+
+### 3. FAILURE: a book that does not exist. Expect 404 and code NOT_FOUND
+GET {{baseUrl}}/products/9999
+
+### 4. FAILURE: an id that is not a number. Expect 400 and code VALIDATION_ERROR
+GET {{baseUrl}}/products/abc
+
+### 5. FAILURE: an id too large for Postgres. Expect 400 (NOT a 500) and "The book id is too large."
+GET {{baseUrl}}/products/3000000000
+
+### 6. SUCCESS: search. Expect 200, books 9 and 13, header X-Total-Count: 2
+GET {{baseUrl}}/products?search=money
+
+### 7. SUCCESS: category filter. Expect 200, books 21 to 24, header X-Total-Count: 4
+GET {{baseUrl}}/products?category=Bibles
+
+### 8. SUCCESS: category and search together. Expect 200, only book 11
+GET {{baseUrl}}/products?category=Finance&search=debt
+
+### 9. SUCCESS: first page. Expect 5 books (ids 1 to 5) and X-Total-Count: 24
+GET {{baseUrl}}/products?page=1&limit=5
+
+### 10. SUCCESS: last page. Expect 4 books (ids 21 to 24) and X-Total-Count: 24
+GET {{baseUrl}}/products?page=5&limit=5
+
+### 11. SUCCESS: a page beyond the end. Expect 200, an empty array [] and X-Total-Count: 24
+GET {{baseUrl}}/products?page=99&limit=5
+
+### 12. SUCCESS: a % sign is searched literally, not as a wildcard. Expect 200, [] and X-Total-Count: 0
+GET {{baseUrl}}/products?search=%25
+
+### 13. FAILURE: unknown category. Expect 400 and code VALIDATION_ERROR
+GET {{baseUrl}}/products?category=Nonsense
+
+### 14. FAILURE: limit too large. Expect 400 and "The limit must be a whole number from 1 to 100."
+GET {{baseUrl}}/products?page=1&limit=500
+
+### 15. FAILURE: page zero. Expect 400 and "The page must be a whole number like 1."
+GET {{baseUrl}}/products?page=0
+
+### 16. FAILURE: unknown query parameter. Expect 400 and code VALIDATION_ERROR
+GET {{baseUrl}}/products?colour=red
