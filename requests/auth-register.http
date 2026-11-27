@@ -1,0 +1,152 @@
+@baseUrl = http://localhost:3001/api/v1
+# A fake address for testing. Emails are printed in the API terminal, nothing is really sent.
+@email = ada.test@example.com
+
+### 1. SUCCESS: register (expect 202 and the "Check your email" message)
+# Look at the API terminal: a "DEV EMAIL" box appears with a link. Copy the token after "token=".
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Ada Okafor",
+  "email": "{{email}}",
+  "phoneNumber": "0803 123 4567",
+  "password": "MindShelf2026",
+  "confirmPassword": "MindShelf2026"
+}
+
+### 2. SAME ANSWER for an email that already exists (expect the SAME 202 and message).
+# The terminal prints a NEW verification email, because the account is not verified yet.
+# The first link from request 1 no longer works: only the newest link is valid.
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Ada Okafor",
+  "email": "{{email}}",
+  "phoneNumber": "0803 123 4567",
+  "password": "MindShelf2026",
+  "confirmPassword": "MindShelf2026"
+}
+
+### 3. SUCCESS: verify the email. Paste the token from the NEWEST email in the terminal.
+POST {{baseUrl}}/auth/verify-email
+Content-Type: application/json
+
+{ "token": "PASTE_THE_TOKEN_FROM_THE_TERMINAL" }
+
+### 4. FAILURE: use the same link again (expect 400 INVALID_TOKEN)
+POST {{baseUrl}}/auth/verify-email
+Content-Type: application/json
+
+{ "token": "PASTE_THE_SAME_TOKEN_AGAIN" }
+
+### 5. SUCCESS: log in as the new customer (expect 200, role "customer", "emailVerified": true)
+# @name customerLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "MindShelf2026" }
+
+### The token is copied from the response above
+@customerToken = {{customerLogin.response.body.accessToken}}
+
+### 6. SUCCESS: who am I? (expect "emailVerified": true and "phoneNumber": "+2348031234567")
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{customerToken}}
+
+### 7. A customer cannot use admin endpoints (expect 403 FORBIDDEN)
+GET {{baseUrl}}/admin/products
+Authorization: Bearer {{customerToken}}
+
+### 8. Register again AFTER verification (expect the SAME 202 message).
+# The terminal now prints an "You already have a MindShelf account" email instead.
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Ada Okafor",
+  "email": "{{email}}",
+  "phoneNumber": "0803 123 4567",
+  "password": "MindShelf2026",
+  "confirmPassword": "MindShelf2026"
+}
+
+### 9. FAILURE: password too short (expect 400 VALIDATION_ERROR on "password")
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Chi Obi",
+  "email": "chi.test@example.com",
+  "phoneNumber": "08031234567",
+  "password": "Short1",
+  "confirmPassword": "Short1"
+}
+
+### 10. FAILURE: password with no number (expect 400 "Include at least one letter and one number.")
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Chi Obi",
+  "email": "chi.test@example.com",
+  "phoneNumber": "08031234567",
+  "password": "OnlyLettersHere",
+  "confirmPassword": "OnlyLettersHere"
+}
+
+### 11. FAILURE: passwords do not match (expect 400 on "confirmPassword")
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Chi Obi",
+  "email": "chi.test@example.com",
+  "phoneNumber": "08031234567",
+  "password": "MindShelf2026",
+  "confirmPassword": "MindShelf2027"
+}
+
+### 12. FAILURE: invalid phone number (expect 400 "Enter a valid Nigerian WhatsApp number...")
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Chi Obi",
+  "email": "chi.test@example.com",
+  "phoneNumber": "12345",
+  "password": "MindShelf2026",
+  "confirmPassword": "MindShelf2026"
+}
+
+### 13. FAILURE: nobody can make themselves an admin (expect 400, the unknown field "role" is rejected)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Chi Obi",
+  "email": "chi.test@example.com",
+  "phoneNumber": "08031234567",
+  "password": "MindShelf2026",
+  "confirmPassword": "MindShelf2026",
+  "role": "admin"
+}
+
+### 14. FAILURE: a token that does not exist (expect 400 INVALID_TOKEN)
+POST {{baseUrl}}/auth/verify-email
+Content-Type: application/json
+
+{ "token": "this-is-not-a-real-token" }
+
+### 15. Resend for an email that does NOT exist (expect the SAME 202 message, and NO email in the terminal)
+POST {{baseUrl}}/auth/resend-verification
+Content-Type: application/json
+
+{ "email": "nobody.here@example.com" }
+
+### 16. Resend limit: send request 15 four times in a row. The 4th must be 429 RATE_LIMITED.
+POST {{baseUrl}}/auth/resend-verification
+Content-Type: application/json
+
+{ "email": "nobody.here@example.com" }

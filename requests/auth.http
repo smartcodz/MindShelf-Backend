@@ -1,0 +1,68 @@
+@baseUrl = http://localhost:3001/api/v1
+# Must be one of the values in CORS_ORIGINS in your .env
+@origin = http://localhost:5173
+
+### 1. SUCCESS: log in (use the email and password you gave to create-admin)
+# The response also has a "Set-Cookie: mindshelf_refresh=..." header. REST Client keeps it for you.
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "your-admin-email@example.com", "password": "type-your-real-password-here" }
+
+### The token is copied from the response above automatically
+@token = {{login.response.body.accessToken}}
+
+### 2. SUCCESS: who am I?
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{token}}
+
+### 3. FAILURE: wrong password (expect 401). Send it 6 times: the 6th must be 429 RATE_LIMITED
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "your-admin-email@example.com", "password": "definitely-wrong-password" }
+
+### 4. SUCCESS: refresh (expect 200 { accessToken } and a NEW Set-Cookie). Run it twice, 15 seconds apart:
+### both must work, because every refresh gives you a fresh cookie.
+POST {{baseUrl}}/auth/refresh
+Origin: {{origin}}
+Content-Type: application/json
+
+{}
+
+### 5. FAILURE: refresh without an Origin header (expect 403 FORBIDDEN)
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{}
+
+### 6. FAILURE: refresh from a website that is not allowed (expect 403 FORBIDDEN)
+POST {{baseUrl}}/auth/refresh
+Origin: https://evil.example.com
+Content-Type: application/json
+
+{}
+
+### 7. SUCCESS: log out (expect 204 and a Set-Cookie that clears the cookie)
+POST {{baseUrl}}/auth/logout
+Origin: {{origin}}
+Content-Type: application/json
+
+{}
+
+### 8. FAILURE: refresh after logout (expect 401 UNAUTHENTICATED, there is no cookie any more)
+POST {{baseUrl}}/auth/refresh
+Origin: {{origin}}
+Content-Type: application/json
+
+{}
+
+### 9. REUSE TEST (read the checkpoint steps first): replay an OLD, already used cookie value.
+### Replace PASTE_OLD_COOKIE_VALUE with the value you copied from a Set-Cookie header.
+POST {{baseUrl}}/auth/refresh
+Origin: {{origin}}
+Content-Type: application/json
+Cookie: mindshelf_refresh=PASTE_OLD_COOKIE_VALUE
+
+{}

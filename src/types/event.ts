@@ -32,3 +32,9 @@ export interface MindShelfEvent {
   image: string;
   spotsLeft: number;
 }
+
+// What the admin sees: the public fields plus the two that visitors never need.
+export interface AdminEvent extends MindShelfEvent {
+  capacity: number;
+  isPublished: boolean;
+}

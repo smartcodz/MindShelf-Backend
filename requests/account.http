@@ -1,0 +1,142 @@
+@baseUrl = http://localhost:3001/api/v1
+@origin = http://localhost:5173
+# Use the customer you created in auth-register.http (verified). Emails print in the API terminal.
+@email = ada.test@example.com
+@password = MindShelf2026
+@newPassword = MindShelfNew2027
+
+### 1. Log in (saves the refresh cookie too). Expect 200.
+# @name customerLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "{{password}}" }
+
+@customerToken = {{customerLogin.response.body.accessToken}}
+
+### 2. Profile (expect 200 with your own data)
+GET {{baseUrl}}/account/profile
+Authorization: Bearer {{customerToken}}
+
+### 3. Profile without a token (expect 401)
+GET {{baseUrl}}/account/profile
+
+### 4. Update name and phone (expect 200 with the new values, phone as +234...)
+PATCH {{baseUrl}}/account/profile
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{ "fullName": "Ada Okafor-Eze", "phoneNumber": "0903 123 4567" }
+
+### 5. FAILURE: try to change the email (expect 400, unknown field)
+PATCH {{baseUrl}}/account/profile
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{ "email": "someone.else@example.com" }
+
+### 6. FAILURE: try to become an admin (expect 400, unknown field)
+PATCH {{baseUrl}}/account/profile
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{ "role": "admin" }
+
+### 7. FAILURE: empty body (expect 400 "Send at least one thing to change.")
+PATCH {{baseUrl}}/account/profile
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{}
+
+### 8. FAILURE: wrong current password (expect 400 INVALID_CURRENT_PASSWORD)
+POST {{baseUrl}}/account/change-password
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{ "currentPassword": "WrongPassword1", "password": "{{newPassword}}", "confirmPassword": "{{newPassword}}" }
+
+### 9. FAILURE: new password equals the old one (expect 400 on "password")
+POST {{baseUrl}}/account/change-password
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{ "currentPassword": "{{password}}", "password": "{{password}}", "confirmPassword": "{{password}}" }
+
+### 10. SUCCESS: change password (expect 200 { "changed": true } and a Set-Cookie header)
+# The terminal prints "Your MindShelf password was changed".
+POST {{baseUrl}}/account/change-password
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{ "currentPassword": "{{password}}", "password": "{{newPassword}}", "confirmPassword": "{{newPassword}}" }
+
+### 11. This device is still logged in: refresh with the NEW cookie (expect 200)
+POST {{baseUrl}}/auth/refresh
+Origin: {{origin}}
+
+### 12. The OLD password no longer works (expect 401)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "{{password}}" }
+
+### 13. The NEW password works (expect 200)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "{{newPassword}}" }
+
+### ---------- Forgot and reset ----------
+
+### 14. Forgot password (expect 202). The terminal prints a link with token=...
+POST {{baseUrl}}/auth/forgot-password
+Content-Type: application/json
+
+{ "email": "{{email}}" }
+
+### 15. Forgot password for an email that does NOT exist (expect the SAME 202 message, NO email box)
+POST {{baseUrl}}/auth/forgot-password
+Content-Type: application/json
+
+{ "email": "nobody.here@example.com" }
+
+### 16. FAILURE: passwords do not match (expect 400 on "confirmPassword")
+POST {{baseUrl}}/auth/reset-password
+Content-Type: application/json
+
+{ "token": "PASTE_THE_TOKEN_FROM_THE_TERMINAL", "password": "MindShelfReset2028", "confirmPassword": "MindShelfReset2029" }
+
+### 17. FAILURE: fake token (expect 400 INVALID_TOKEN)
+POST {{baseUrl}}/auth/reset-password
+Content-Type: application/json
+
+{ "token": "not-a-real-token", "password": "MindShelfReset2028", "confirmPassword": "MindShelfReset2028" }
+
+### 18. SUCCESS: reset (expect 200 { "reset": true }). Paste the token from the NEWEST email.
+POST {{baseUrl}}/auth/reset-password
+Content-Type: application/json
+
+{ "token": "PASTE_THE_TOKEN_FROM_THE_TERMINAL", "password": "MindShelfReset2028", "confirmPassword": "MindShelfReset2028" }
+
+### 19. FAILURE: use the same link again (expect 400 INVALID_TOKEN)
+POST {{baseUrl}}/auth/reset-password
+Content-Type: application/json
+
+{ "token": "PASTE_THE_SAME_TOKEN_AGAIN", "password": "MindShelfReset2030", "confirmPassword": "MindShelfReset2030" }
+
+### 20. All sessions ended: the refresh cookie from before the reset is dead (expect 401)
+POST {{baseUrl}}/auth/refresh
+Origin: {{origin}}
+
+### 21. Log in with the reset password (expect 200)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "MindShelfReset2028" }
+
+### 22. Limit: send request 15 four times in a row. The 4th must be 429 RATE_LIMITED.
+POST {{baseUrl}}/auth/forgot-password
+Content-Type: application/json
+
+{ "email": "nobody.here@example.com" }

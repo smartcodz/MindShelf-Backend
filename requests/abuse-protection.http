@@ -1,0 +1,20 @@
+@baseUrl = http://localhost:3001/api/v1
+
+### Security headers: CSP, nosniff, request id, and no x-powered-by
+GET {{baseUrl}}/products
+
+### Per-IP login limit: expect five 401 responses, then 429 RATE_LIMITED
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "nobody@example.com", "password": "wrong-password-1" }
+
+### Guest registration remains protected by IP and email rate limits (no CAPTCHA)
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": 1, "fullName": "Test Person", "email": "test.person@example.com", "whatsappNumber": "08031234567" }
+
+### Admin routes still require an admin access token
+GET {{baseUrl}}/admin/orders
+Authorization: Bearer {{adminAccessToken}}

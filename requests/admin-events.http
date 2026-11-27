@@ -1,0 +1,188 @@
+@baseUrl = http://localhost:3001/api/v1
+
+### 1. Log in as admin (use your own admin email and password, and do not commit them)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "your-admin-email@example.com", "password": "type-your-real-password-here" }
+
+### The token lasts 15 minutes: run request 1 again if you get a 401.
+@token = {{login.response.body.accessToken}}
+
+### 2. SUCCESS: create an event (expect 201, "spotsLeft": 3, "capacity": 3, "isPublished": true)
+# @name create
+POST {{baseUrl}}/admin/events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Money Wisdom Seminar",
+  "type": "Seminar",
+  "topic": "Finance",
+  "date": "2027-03-20",
+  "time": "10:00 AM",
+  "venue": "MindShelf Hall, Ikeja, Lagos",
+  "mode": "In person",
+  "price": 0,
+  "description": "A one-day seminar on budgeting, saving and giving with wisdom.",
+  "image": "",
+  "capacity": 3
+}
+
+### The new id is copied from the response above
+@eventId = {{create.response.body.id}}
+
+### 3. SUCCESS: the public can see it (expect 200, "spotsLeft": 3)
+GET {{baseUrl}}/events/{{eventId}}
+
+### 4. Two visitors register (expect 201 each). These take 2 of the 3 spots.
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": {{eventId}}, "fullName": "Ada Obi", "email": "ada.obi@example.com", "whatsappNumber": "0803 123 4567" }
+
+###
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": {{eventId}}, "fullName": "Tunde Bello", "email": "tunde.bello@example.com", "whatsappNumber": "0805 123 4567" }
+
+### 5. FAILURE: capacity below the 2 taken spots (expect 409 CAPACITY_TOO_LOW)
+PATCH {{baseUrl}}/admin/events/{{eventId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "capacity": 1 }
+
+### 6. SUCCESS: capacity 5 (expect 200, "capacity": 5 and "spotsLeft": 3, because 2 are taken)
+PATCH {{baseUrl}}/admin/events/{{eventId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "capacity": 5 }
+
+### 7. SUCCESS: capacity exactly 2 (expect 200, "spotsLeft": 0)
+PATCH {{baseUrl}}/admin/events/{{eventId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "capacity": 2 }
+
+### 8. SUCCESS: change only the title (expect 200, other fields unchanged)
+PATCH {{baseUrl}}/admin/events/{{eventId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Money Wisdom Seminar (Updated)" }
+
+### 9. SUCCESS: the admin list (expect 200, an array that includes this event with "capacity")
+GET {{baseUrl}}/admin/events
+Authorization: Bearer {{token}}
+
+### 10. SUCCESS: unpublish it (expect 200, "isPublished": false)
+PATCH {{baseUrl}}/admin/events/{{eventId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "isPublished": false }
+
+### 11. The public can no longer see it (expect 404 NOT_FOUND)
+GET {{baseUrl}}/events/{{eventId}}
+
+### 12. FAILURE: delete an event that has registrations (expect 409 EVENT_HAS_REGISTRATIONS)
+DELETE {{baseUrl}}/admin/events/{{eventId}}
+Authorization: Bearer {{token}}
+
+### 13. SUCCESS: create a throwaway event with no registrations
+# @name throwaway
+POST {{baseUrl}}/admin/events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Throwaway Workshop",
+  "type": "Workshop",
+  "topic": "Personal Development",
+  "date": "2027-04-10",
+  "time": "2:00 PM",
+  "venue": "Zoom",
+  "mode": "Online",
+  "price": 3000,
+  "description": "A short online workshop used only to test deleting an event.",
+  "image": "",
+  "capacity": 10,
+  "isPublished": false
+}
+
+@throwId = {{throwaway.response.body.id}}
+
+### 14. SUCCESS: delete it (expect 204, no body)
+DELETE {{baseUrl}}/admin/events/{{throwId}}
+Authorization: Bearer {{token}}
+
+### 15. FAILURE: delete it again (expect 404 NOT_FOUND)
+DELETE {{baseUrl}}/admin/events/{{throwId}}
+Authorization: Bearer {{token}}
+
+### 16. FAILURE: a date in the past (expect 400 VALIDATION_ERROR, path "date")
+POST {{baseUrl}}/admin/events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Old Seminar",
+  "type": "Seminar",
+  "topic": "Finance",
+  "date": "2020-01-15",
+  "time": "10:00 AM",
+  "venue": "Zoom",
+  "mode": "Online",
+  "price": 0,
+  "description": "This date is in the past, so it must be refused.",
+  "image": "",
+  "capacity": 10
+}
+
+### 17. FAILURE: several wrong fields (expect 400 VALIDATION_ERROR with one entry per field)
+POST {{baseUrl}}/admin/events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "A",
+  "type": "Party",
+  "topic": "Finance",
+  "date": "2027-02-30",
+  "time": "",
+  "venue": "Zoom",
+  "mode": "Hybrid",
+  "price": -5,
+  "description": "Too short",
+  "image": "ftp://example.com/pic.png",
+  "capacity": 0
+}
+
+### 18. FAILURE: unknown field (expect 400 VALIDATION_ERROR, nobody can set spotsLeft)
+PATCH {{baseUrl}}/admin/events/{{eventId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "spotsLeft": 100 }
+
+### 19. FAILURE: empty change (expect 400 "Send at least one field to change.")
+PATCH {{baseUrl}}/admin/events/{{eventId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### 20. FAILURE: an event that does not exist (expect 404 NOT_FOUND)
+PATCH {{baseUrl}}/admin/events/99999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Nothing here" }
+
+### 21. FAILURE: no token (expect 401 UNAUTHENTICATED)
+GET {{baseUrl}}/admin/events

@@ -1,0 +1,171 @@
+@baseUrl = http://localhost:3001/api/v1
+
+### 1. Log in as admin (use your own admin email and password, and do not commit them)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "your-admin-email@example.com", "password": "type-your-real-password-here" }
+
+### The token lasts 15 minutes: run request 1 again if you get a 401.
+@token = {{login.response.body.accessToken}}
+
+### 2. SUCCESS: list all branches (expect 200, your shop with "isActive": true)
+GET {{baseUrl}}/admin/branches
+Authorization: Bearer {{token}}
+
+### 3. SUCCESS: add a test branch (expect 201, a new id, "isActive": true, "phone": "+2348031234567")
+# @name create
+POST {{baseUrl}}/admin/branches
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Test Branch {{$randomInt 1000 9999}}",
+  "addressLine": "12 Allen Avenue, Ikeja",
+  "city": "Lagos",
+  "state": "Lagos",
+  "phone": "0803 123 4567",
+  "email": "ikeja@example.com",
+  "openingHours": "Mon to Fri, 9am to 5pm"
+}
+
+### The new id is copied from the response above
+@newId = {{create.response.body.id}}
+
+### 4. SUCCESS: the public can see it (expect 200, it is in the list, and there is no "isActive" field)
+GET {{baseUrl}}/branches
+
+### 5. SUCCESS: change only the opening hours (expect 200, other fields unchanged)
+PATCH {{baseUrl}}/admin/branches/{{newId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "openingHours": "Mon to Sat, 9am to 6pm" }
+
+### 6. SUCCESS: remove the email (expect 200, "email": null)
+PATCH {{baseUrl}}/admin/branches/{{newId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "email": null }
+
+### 7. SUCCESS: deactivate the test branch (expect 200, "isActive": false)
+PATCH {{baseUrl}}/admin/branches/{{newId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "isActive": false }
+
+### 8. The public can no longer see it (expect 404 NOT_FOUND)
+GET {{baseUrl}}/branches/{{newId}}
+
+### 9. FAILURE: hide your only active shop (expect 409 LAST_ACTIVE_BRANCH). Change 1 to your shop's id if it is not 1.
+PATCH {{baseUrl}}/admin/branches/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "isActive": false }
+
+### 10. SUCCESS: bring the test branch back (expect 200, "isActive": true)
+PATCH {{baseUrl}}/admin/branches/{{newId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "isActive": true }
+
+### 11. SUCCESS: now two are active, so hiding the shop is allowed... but DO NOT run this one unless you want to test it.
+### If you do, run request 12 straight after to put it back.
+PATCH {{baseUrl}}/admin/branches/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "isActive": false }
+
+### 12. Put the shop back (expect 200, "isActive": true)
+PATCH {{baseUrl}}/admin/branches/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "isActive": true }
+
+### 13. FAILURE: a name that already exists, in different letters (expect 409 BRANCH_NAME_TAKEN)
+POST {{baseUrl}}/admin/branches
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "mindshelf LAGOS",
+  "addressLine": "12 Allen Avenue, Ikeja",
+  "city": "Lagos",
+  "state": "Lagos",
+  "phone": "0803 123 4567",
+  "openingHours": "Mon to Fri, 9am to 5pm"
+}
+
+### 14. FAILURE: rename the test branch to the shop's name (expect 409 BRANCH_NAME_TAKEN)
+PATCH {{baseUrl}}/admin/branches/{{newId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "MindShelf Lagos" }
+
+### 15. FAILURE: several wrong fields (expect 400 VALIDATION_ERROR with one entry per field)
+POST {{baseUrl}}/admin/branches
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "A",
+  "addressLine": "Hi",
+  "city": "",
+  "state": "Lagos",
+  "phone": "12345",
+  "email": "not-an-email",
+  "openingHours": ""
+}
+
+### 16. FAILURE: empty email text (expect 400 VALIDATION_ERROR: send null to remove an email)
+PATCH {{baseUrl}}/admin/branches/{{newId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "email": "" }
+
+### 17. FAILURE: unknown field (expect 400 VALIDATION_ERROR, nobody can choose the id)
+POST {{baseUrl}}/admin/branches
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "id": 50,
+  "name": "Sneaky Branch",
+  "addressLine": "12 Allen Avenue, Ikeja",
+  "city": "Lagos",
+  "state": "Lagos",
+  "phone": "0803 123 4567",
+  "openingHours": "Mon to Fri, 9am to 5pm"
+}
+
+### 18. FAILURE: empty change (expect 400 "Send at least one field to change.")
+PATCH {{baseUrl}}/admin/branches/{{newId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### 19. FAILURE: a branch that does not exist (expect 404 NOT_FOUND)
+PATCH {{baseUrl}}/admin/branches/99999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "city": "Abuja" }
+
+### 20. FAILURE: no token (expect 401 UNAUTHENTICATED)
+GET {{baseUrl}}/admin/branches
+
+### 21. FAILURE: the public list endpoint does not accept admin writes (expect 404 NOT_FOUND)
+POST {{baseUrl}}/branches
+Content-Type: application/json
+
+{ "name": "Sneaky Branch" }

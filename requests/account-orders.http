@@ -1,0 +1,120 @@
+@baseUrl = http://localhost:3001/api/v1
+# Change this UUID whenever you want request 1 to create a NEW order.
+@keyA = 7b3e9a10-4c2d-4f8e-a1b5-6d7c8e9f0a1b
+# The id of your first branch. Check it with GET {{baseUrl}}/branches
+@branchId = 1
+
+### 0A. Log in as CUSTOMER A (a verified customer from Part 8)
+# @name customerALogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "your-customer-email@example.com", "password": "your-customer-password" }
+
+### 0B. Log in as CUSTOMER B (a SECOND verified customer)
+# @name customerBLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "second-customer@example.com", "password": "second-customer-password" }
+
+### 0C. Log in as the ADMIN
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "your-admin-email@example.com", "password": "your-admin-password" }
+
+@tokenA = {{customerALogin.response.body.accessToken}}
+@tokenB = {{customerBLogin.response.body.accessToken}}
+@tokenAdmin = {{adminLogin.response.body.accessToken}}
+
+### 1. Customer A creates an order (expect 201). If you get TOO_MANY_OPEN_ORDERS, clear the dev test orders first.
+# @name orderA
+POST {{baseUrl}}/orders
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+Idempotency-Key: {{keyA}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 9, "quantity": 2 } ] }
+
+@refA = {{orderA.response.body.reference}}
+
+### ---------- A reads their own orders ----------
+
+### 2. LIST as A. Expect 200, an array that contains the order from request 1, the header
+###    "X-Total-Count", "Cache-Control: no-store", and NO "id" field anywhere.
+###    "expiresAt" is a date (the order is pending_payment), "paymentState" is "unpaid".
+GET {{baseUrl}}/account/orders
+Authorization: Bearer {{tokenA}}
+
+### 3. DETAIL as A. Expect 200 with the lines, a "branch" object, "history" with ONE row (pending_payment),
+###    "paidAt": null, and no "id". Also try your reference in lower case by hand: it must work too.
+GET {{baseUrl}}/account/orders/{{refA}}
+Authorization: Bearer {{tokenA}}
+
+### 4. PAGING. Expect 200, ONE order, and X-Total-Count equal to the real number of A's orders.
+GET {{baseUrl}}/account/orders?page=1&pageSize=1
+Authorization: Bearer {{tokenA}}
+
+### 5. A page far past the end. Expect 200 and an empty array [] (and the same X-Total-Count).
+GET {{baseUrl}}/account/orders?page=99
+Authorization: Bearer {{tokenA}}
+
+### ---------- B (and others) must not see A's orders ----------
+
+### 6. IDOR: B asks for A's reference. Expect 404 ORDER_NOT_FOUND "We could not find that order."
+GET {{baseUrl}}/account/orders/{{refA}}
+Authorization: Bearer {{tokenB}}
+
+### 7. A reference that does NOT exist. Expect the SAME 404 and the SAME message as request 6.
+GET {{baseUrl}}/account/orders/MS-000000-0000
+Authorization: Bearer {{tokenB}}
+
+### 8. B's list. Expect 200 and none of A's orders (an empty array if B has no orders).
+GET {{baseUrl}}/account/orders
+Authorization: Bearer {{tokenB}}
+
+### 9. The ADMIN asks for A's reference. Expect 404 too: this route is "my orders", not "all orders".
+GET {{baseUrl}}/account/orders/{{refA}}
+Authorization: Bearer {{tokenAdmin}}
+
+### 10. The ADMIN list. Expect 200 and [] (admins do not place orders).
+GET {{baseUrl}}/account/orders
+Authorization: Bearer {{tokenAdmin}}
+
+### ---------- Failures ----------
+
+### 11. No token. Expect 401 UNAUTHENTICATED
+GET {{baseUrl}}/account/orders
+
+### 12. No token on the detail. Expect 401 UNAUTHENTICATED
+GET {{baseUrl}}/account/orders/{{refA}}
+
+### 13. A reference in the wrong format. Expect 400 and "Enter an order reference like MS-261120-4821."
+GET {{baseUrl}}/account/orders/hello
+Authorization: Bearer {{tokenA}}
+
+### 14. page=0. Expect 400 "The page must be a whole number like 1."
+GET {{baseUrl}}/account/orders?page=0
+Authorization: Bearer {{tokenA}}
+
+### 15. pageSize=51. Expect 400 "The page size can be at most 50."
+GET {{baseUrl}}/account/orders?pageSize=51
+Authorization: Bearer {{tokenA}}
+
+### 16. pageSize=abc. Expect 400
+GET {{baseUrl}}/account/orders?pageSize=abc
+Authorization: Bearer {{tokenA}}
+
+### 17. Another person's data cannot be reached by sending a user id: the query word is simply ignored.
+###     Expect 200 and A's own orders only (never another user's).
+GET {{baseUrl}}/account/orders?userId=1
+Authorization: Bearer {{tokenA}}
+
+### ---------- After the expiry checkpoint (see the lesson) ----------
+
+### 18. The order whose expiry you forced into the past. Expect "status": "cancelled", "paymentState": "cancelled",
+###     "expiresAt": null, and a history of TWO rows (pending_payment, then cancelled).
+GET {{baseUrl}}/account/orders/{{refA}}
+Authorization: Bearer {{tokenA}}

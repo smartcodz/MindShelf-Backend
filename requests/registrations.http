@@ -1,0 +1,70 @@
+@baseUrl = http://localhost:3001/api/v1
+
+### 1. SUCCESS: register for a PAID event (id 1, price 5000). Expect 201,
+###    "whatsappNumber": "+2348031234567", "status": "confirmed", "paymentStatus": "pending"
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": 1, "fullName": "Ada Okafor", "email": "ada@example.com", "whatsappNumber": "0803 123 4567" }
+
+### 2. FAILURE: the same email again, even in different letter case. Expect 409 and code ALREADY_REGISTERED
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": 1, "fullName": "Ada Okafor", "email": "ADA@Example.com", "whatsappNumber": "0803 123 4567" }
+
+### 3. SUCCESS: a FREE event (id 3, price 0), phone typed as +234 803 123 4567.
+###    Expect 201, "paymentStatus": "not_required", "whatsappNumber": "+2348031234567"
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": 3, "fullName": "Chidi Eze", "email": "chidi@example.com", "whatsappNumber": "+234 803 123 4567" }
+
+### 4. SUCCESS: another phone style (234 703 123 4567). Expect 201 and "whatsappNumber": "+2347031234567"
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": 1, "fullName": "Bola Ade", "email": "bola@example.com", "whatsappNumber": "234 703 123 4567" }
+
+### 5. FAILURE: a sold-out event (id 5 has 0 spots). Expect 409 and code EVENT_SOLD_OUT
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": 5, "fullName": "Tunde Bello", "email": "tunde@example.com", "whatsappNumber": "08031234567" }
+
+### 6. FAILURE: a past event. FIRST run this in the Neon SQL editor:
+###      UPDATE events SET event_date = '2026-11-01' WHERE id = 4;
+###    Expect 409 and code EVENT_CLOSED. Afterwards restore it:
+###      UPDATE events SET event_date = '2027-01-16' WHERE id = 4;
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": 4, "fullName": "Tunde Bello", "email": "tunde@example.com", "whatsappNumber": "08031234567" }
+
+### 7. FAILURE: an event that does not exist. Expect 404 and code NOT_FOUND
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": 999, "fullName": "Tunde Bello", "email": "tunde@example.com", "whatsappNumber": "08031234567" }
+
+### 8. FAILURE: a phone number with an invalid network prefix. Expect 400 and
+###    "Enter a valid Nigerian WhatsApp number, like 0803 123 4567."
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": 1, "fullName": "Tunde Bello", "email": "tunde@example.com", "whatsappNumber": "0603 123 4567" }
+
+### 9. FAILURE: three bad fields at once. Expect 400 and THREE items in "details"
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": 1, "fullName": "A", "email": "nope", "whatsappNumber": "123" }
+
+### 10. FAILURE: trying to set a field we decide ourselves. Expect 400 (the unknown field is rejected)
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": 1, "fullName": "Tunde Bello", "email": "tunde@example.com", "whatsappNumber": "08031234567", "paymentStatus": "paid" }
+
+### 11. FAILURE: no body at all. Expect 400 and code VALIDATION_ERROR
+POST {{baseUrl}}/registrations

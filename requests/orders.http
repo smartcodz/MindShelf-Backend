@@ -1,0 +1,228 @@
+@baseUrl = http://localhost:3001/api/v1
+# Change these UUIDs whenever you want to run a request again as a NEW checkout attempt.
+@key1 = 3f0c2b8e-5d7a-4c1e-9b2a-7e4d6a1f8c20
+@key2 = 8a1d4c7e-2b3f-4e5a-9c6d-1f0e2a3b4c5d
+@key3 = c2f9e1a4-7d3b-4a6c-8e5f-0b1a2c3d4e5f
+@key4 = 5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9
+# The id of your first branch. Check it with GET {{baseUrl}}/branches
+@branchId = 1
+
+### 0A. Log in as a VERIFIED CUSTOMER (use a customer you registered and verified in Part 8)
+# @name customerLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "your-customer-email@example.com", "password": "your-customer-password" }
+
+### 0B. Log in as the ADMIN
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "your-admin-email@example.com", "password": "your-admin-password" }
+
+@customerToken = {{customerLogin.response.body.accessToken}}
+@adminToken = {{adminLogin.response.body.accessToken}}
+
+### ---------- FAILURES FIRST (they must not use up the open-order limit) ----------
+
+### 1. FAILURE: no token. Expect 401 UNAUTHENTICATED
+POST {{baseUrl}}/orders
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 9, "quantity": 1 } ] }
+
+### 2. FAILURE: an ADMIN token. Expect 403 FORBIDDEN "Only customer accounts can place orders."
+POST {{baseUrl}}/orders
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 9, "quantity": 1 } ] }
+
+### 3. FAILURE: no Idempotency-Key. Expect 400 "The Idempotency-Key header is required."
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 9, "quantity": 1 } ] }
+
+### 4. FAILURE: the Idempotency-Key is not a UUID. Expect 400 "The Idempotency-Key header must be a UUID."
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: abc
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 9, "quantity": 1 } ] }
+
+### 5. FAILURE: the old style body with a customer and an address. Expect 400 (unknown fields refused)
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{
+  "customer": { "fullName": "Ada Okafor", "whatsappNumber": "0803 123 4567",
+                "address": "12 Allen Avenue", "city": "Ikeja", "state": "Lagos" },
+  "items": [ { "productId": 9, "quantity": 1 } ]
+}
+
+### 6. FAILURE: the browser tries to set a price, a total and a user id. Expect 400
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "branchId": {{branchId}}, "userId": 1, "total": 1,
+  "items": [ { "productId": 9, "quantity": 1, "price": 1 } ] }
+
+### 7. FAILURE: no branch. Expect 400 "Choose a pickup branch."
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "items": [ { "productId": 9, "quantity": 1 } ] }
+
+### 8. FAILURE: a branch that does not exist. Expect 409 BRANCH_UNAVAILABLE
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "branchId": 9999, "items": [ { "productId": 9, "quantity": 1 } ] }
+
+### 9. FAILURE: an inactive branch. FIRST, in the Neon SQL editor (dev branch):
+###      UPDATE branches SET is_active = false WHERE id = {{branchId}};
+###    Expect 409 BRANCH_UNAVAILABLE. THEN put it back:
+###      UPDATE branches SET is_active = true WHERE id = {{branchId}};
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 9, "quantity": 1 } ] }
+
+### 10. FAILURE: an empty cart. Expect 400 "Your cart is empty."
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "branchId": {{branchId}}, "items": [] }
+
+### 11. FAILURE: a book that does not exist. Expect 404 NOT_FOUND
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 9999, "quantity": 1 } ] }
+
+### 12. FAILURE: not enough stock. FIRST run this in the Neon SQL editor (note the old stock first!):
+###      SELECT stock FROM products WHERE id = 9;
+###      UPDATE products SET stock = 1 WHERE id = 9;
+###    Expect 409 INSUFFICIENT_STOCK and "Only 1 copy of ... left."
+###    The stock of book 9 must still be 1 afterwards, and no new order must exist.
+###    THEN put the stock back to a bigger number (at least 10) before the next requests.
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 21, "quantity": 1 }, { "productId": 9, "quantity": 2 } ] }
+
+### 13. FAILURE: an UNVERIFIED customer. Register a new customer (requests/auth-register.http), do NOT open the link,
+###     log in with it and use ITS token here. Expect 403 EMAIL_NOT_VERIFIED.
+POST {{baseUrl}}/orders
+Authorization: Bearer PASTE_THE_UNVERIFIED_CUSTOMERS_TOKEN
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 9, "quantity": 1 } ] }
+
+### ---------- SUCCESSES (each new order counts toward the limit of 3) ----------
+
+### 14. SUCCESS: two books with a note. Expect 201, status "pending_payment", paymentState "unpaid",
+###     a "branch" object, "expiresAt" 48 hours after "createdAt", and the customer's name, phone and
+###     email from the ACCOUNT. There must be no address in the answer.
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{
+  "branchId": {{branchId}},
+  "notes": "My brother will collect it",
+  "items": [ { "productId": 9, "quantity": 2 }, { "productId": 21, "quantity": 1 } ]
+}
+
+### 15. REPLAY: exactly the same request again (same key). Expect 200, header "Idempotent-Replay: true",
+###     the SAME id and reference as request 14, and the stock must NOT drop a second time.
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{
+  "branchId": {{branchId}},
+  "notes": "My brother will collect it",
+  "items": [ { "productId": 9, "quantity": 2 }, { "productId": 21, "quantity": 1 } ]
+}
+
+### 16. SUCCESS: the same book twice, a NEW key. Expect 201 and ONE line for product 9 with quantity 3.
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key2}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 9, "quantity": 1 }, { "productId": 9, "quantity": 2 } ] }
+
+### 17. SUCCESS: the third open order. Expect 201.
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key3}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 21, "quantity": 1 } ] }
+
+### 18. FAILURE: the fourth open order. Expect 409 TOO_MANY_OPEN_ORDERS
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key4}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 21, "quantity": 1 } ] }
+
+### 19. REPLAY STILL WORKS AT THE LIMIT: request 14 again (key1). Expect 200 and the same order,
+###     even though the customer is at the limit (the order already exists).
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 9, "quantity": 2 } ] }
+
+### 20. OPTIONAL, ANOTHER CUSTOMER'S KEY: log in as a SECOND verified customer (named request below),
+###     then send key1 (the key customer A used in request 14). Expect 201 and a DIFFERENT reference:
+###     customer B must never receive customer A's order.
+# @name customerBLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "second-customer@example.com", "password": "second-customer-password" }
+
+###
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerBLogin.response.body.accessToken}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 21, "quantity": 1 } ] }
+
+### 21. GONE: public tracking was removed. Expect 404 NOT_FOUND
+POST {{baseUrl}}/orders/track
+Content-Type: application/json
+
+{ "reference": "MS-261120-4821", "whatsappNumber": "08031234567" }

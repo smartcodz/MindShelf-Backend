@@ -22,6 +22,20 @@ export interface Product {
   stock: number;
 }
 
+// What an admin sends to add a book: everything except the id (the database makes it).
+export type CreateProductInput = Omit<Product, "id">;
+
+// What an admin sends to change a book: any of the fields, plus isActive
+// (false = hidden from the public list, true = visible again).
+export type UpdateProductInput = Partial<CreateProductInput> & {
+  isActive?: boolean;
+};
+
+// What admin endpoints return: a Product plus whether it is visible to the public.
+export interface AdminProduct extends Product {
+  isActive: boolean;
+}
+
 // Which books to look for. `null` means "do not filter on this".
 export interface ProductFilters {
   search: string | null;
@@ -37,4 +51,9 @@ export interface ProductPaging {
 export interface ProductList {
   products: Product[];
   total: number; // how many books match, before paging
+}
+
+export interface AdminProductList {
+  products: AdminProduct[];
+  total: number;
 }

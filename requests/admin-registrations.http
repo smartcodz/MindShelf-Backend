@@ -1,0 +1,185 @@
+@baseUrl = http://localhost:3001/api/v1
+
+### 1. Log in as admin (use your own admin email and password, and do not commit them)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "your-admin-email@example.com", "password": "type-your-real-password-here" }
+
+@token = {{login.response.body.accessToken}}
+
+### 2. Create a PAID event with 3 spots (expect 201)
+# @name create
+POST {{baseUrl}}/admin/events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Marriage Builders Conference",
+  "type": "Conference",
+  "topic": "Marriage",
+  "date": "2027-05-15",
+  "time": "9:00 AM",
+  "venue": "MindShelf Hall, Ikeja, Lagos",
+  "mode": "In person",
+  "price": 5000,
+  "description": "A full-day conference for couples who want a stronger marriage.",
+  "image": "",
+  "capacity": 3
+}
+
+@eventId = {{create.response.body.id}}
+
+### 3. Two visitors register (expect 201, "paymentStatus": "pending")
+# @name reg1
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": {{eventId}}, "fullName": "Ada Obi", "email": "ada.obi@example.com", "whatsappNumber": "0803 123 4567" }
+
+@regId = {{reg1.response.body.id}}
+
+###
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": {{eventId}}, "fullName": "=HYPERLINK(\"http://evil.example\",\"Click\")", "email": "tunde.bello@example.com", "whatsappNumber": "0805 123 4567" }
+
+### 4. SUCCESS: list everything for this event (expect 200, 2 rows, "eventTitle" present, X-Total-Count: 2)
+GET {{baseUrl}}/admin/registrations?eventId={{eventId}}
+Authorization: Bearer {{token}}
+
+### 5. SUCCESS: CSV download (expect text/csv. Open it: the "=HYPERLINK..." name must start with ' and the phone must have no ')
+GET {{baseUrl}}/admin/registrations?eventId={{eventId}}&format=csv
+Authorization: Bearer {{token}}
+
+### 6. SUCCESS: filter by payment status (expect 200, both rows are "pending")
+GET {{baseUrl}}/admin/registrations?eventId={{eventId}}&paymentStatus=pending
+Authorization: Bearer {{token}}
+
+### 7. SUCCESS: mark Ada as paid (expect 200, "paymentStatus": "paid")
+PATCH {{baseUrl}}/admin/registrations/{{regId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "paymentStatus": "paid" }
+
+### 8. SUCCESS: cancel Ada (expect 200, "status": "cancelled")
+PATCH {{baseUrl}}/admin/registrations/{{regId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "cancelled" }
+
+### 9. The spot came back (expect "spotsLeft": 2)
+GET {{baseUrl}}/events/{{eventId}}
+
+### 10. Ada registers again with the same email (expect 201: her old one is cancelled, so this is allowed)
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": {{eventId}}, "fullName": "Ada Obi", "email": "ada.obi@example.com", "whatsappNumber": "0803 123 4567" }
+
+### 11. FAILURE: re-confirm the old cancelled one (expect 409 ALREADY_REGISTERED, and "spotsLeft" stays 1)
+PATCH {{baseUrl}}/admin/registrations/{{regId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "confirmed" }
+
+### 12. Check the spot was NOT lost by that failed attempt (expect "spotsLeft": 1)
+GET {{baseUrl}}/events/{{eventId}}
+
+### 13. A third visitor takes the last spot (expect 201)
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": {{eventId}}, "fullName": "Chika Eze", "email": "chika.eze@example.com", "whatsappNumber": "0807 123 4567" }
+
+### 14. FAILURE: the event is full, so the old one cannot be confirmed (expect 409 EVENT_SOLD_OUT)
+PATCH {{baseUrl}}/admin/registrations/{{regId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "confirmed" }
+
+### 15. SUCCESS: only the cancelled ones (expect 200, one row)
+GET {{baseUrl}}/admin/registrations?eventId={{eventId}}&status=cancelled
+Authorization: Bearer {{token}}
+
+### 16. FAILURE: record a payment on a FREE event. First create a free event and register
+# @name freeEvent
+POST {{baseUrl}}/admin/events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Free Evening Talk",
+  "type": "Seminar",
+  "topic": "Personal Development",
+  "date": "2027-06-05",
+  "time": "5:00 PM",
+  "venue": "Zoom",
+  "mode": "Online",
+  "price": 0,
+  "description": "A free evening talk on building good daily habits.",
+  "image": "",
+  "capacity": 20
+}
+
+@freeId = {{freeEvent.response.body.id}}
+
+###
+# @name freeReg
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{ "eventId": {{freeId}}, "fullName": "Ngozi Udo", "email": "ngozi.udo@example.com", "whatsappNumber": "0809 123 4567" }
+
+@freeRegId = {{freeReg.response.body.id}}
+
+### Expect 409 PAYMENT_NOT_REQUIRED
+PATCH {{baseUrl}}/admin/registrations/{{freeRegId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "paymentStatus": "paid" }
+
+### 17. FAILURE: "not_required" cannot be set by hand (expect 400 VALIDATION_ERROR)
+PATCH {{baseUrl}}/admin/registrations/{{regId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "paymentStatus": "not_required" }
+
+### 18. FAILURE: unknown field (expect 400 VALIDATION_ERROR, nobody can change the email)
+PATCH {{baseUrl}}/admin/registrations/{{regId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "email": "someone.else@example.com" }
+
+### 19. FAILURE: empty change (expect 400 "Send at least one field to change.")
+PATCH {{baseUrl}}/admin/registrations/{{regId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### 20. FAILURE: a registration that does not exist (expect 404 NOT_FOUND)
+PATCH {{baseUrl}}/admin/registrations/99999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "cancelled" }
+
+### 21. FAILURE: bad query values (expect 400 VALIDATION_ERROR)
+GET {{baseUrl}}/admin/registrations?status=maybe&format=xml&color=red
+Authorization: Bearer {{token}}
+
+### 22. FAILURE: no token (expect 401 UNAUTHENTICATED)
+GET {{baseUrl}}/admin/registrations
+
+### 23. FAILURE: the CSV without a token (expect 401 UNAUTHENTICATED, no file)
+GET {{baseUrl}}/admin/registrations?format=csv

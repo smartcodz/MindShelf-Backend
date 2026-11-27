@@ -1,0 +1,120 @@
+@baseUrl = http://localhost:3001/api/v1
+
+### 1. Log in as admin (use your own admin email and password, and do not commit them)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "your-admin-email@example.com", "password": "type-your-real-password-here" }
+
+### The token is copied from the response above. It lasts 15 minutes: run request 1 again if you get a 401.
+@token = {{login.response.body.accessToken}}
+
+### 2. SUCCESS: create a book (expect 201, the saved book with its new id and "isActive": true)
+# @name create
+POST {{baseUrl}}/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "The Wise Steward",
+  "category": "Finance",
+  "price": 6500,
+  "stock": 12,
+  "rating": 4.5,
+  "image": "",
+  "description": "A practical guide to managing money with wisdom, patience and discipline."
+}
+
+### The new id is copied from the response above
+@newId = {{create.response.body.id}}
+
+### 3. SUCCESS: the public can read it (expect 200, no "isActive" field here)
+GET {{baseUrl}}/products/{{newId}}
+
+### 4. SUCCESS: change only the price and stock (expect 200, other fields unchanged)
+PATCH {{baseUrl}}/products/{{newId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "price": 7000, "stock": 10 }
+
+### 5. SUCCESS: hide the book (expect 204, no body)
+DELETE {{baseUrl}}/products/{{newId}}
+Authorization: Bearer {{token}}
+
+### 6. The public can no longer see it (expect 404 NOT_FOUND)
+GET {{baseUrl}}/products/{{newId}}
+
+### 7. SUCCESS: the admin list still shows it, with "isActive": false
+GET {{baseUrl}}/admin/products?search=Wise
+Authorization: Bearer {{token}}
+
+### 8. SUCCESS: bring it back (expect 200 with "isActive": true)
+PATCH {{baseUrl}}/products/{{newId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "isActive": true }
+
+### 9. FAILURE: no token (expect 401 UNAUTHENTICATED)
+POST {{baseUrl}}/products
+Content-Type: application/json
+
+{
+  "name": "The Wise Steward",
+  "category": "Finance",
+  "price": 6500,
+  "stock": 12,
+  "rating": 4.5,
+  "image": "",
+  "description": "A practical guide to managing money with wisdom, patience and discipline."
+}
+
+### 10. FAILURE: several wrong fields (expect 400 VALIDATION_ERROR with one entry per field in "details")
+POST {{baseUrl}}/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "A",
+  "category": "Cookery",
+  "price": 0,
+  "stock": -1,
+  "rating": 4.55,
+  "image": "ftp://example.com/cover.png",
+  "description": "Too short"
+}
+
+### 11. FAILURE: unknown field (expect 400 VALIDATION_ERROR, nobody can choose the id)
+POST {{baseUrl}}/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "id": 1,
+  "name": "The Wise Steward",
+  "category": "Finance",
+  "price": 6500,
+  "stock": 12,
+  "rating": 4.5,
+  "image": "",
+  "description": "A practical guide to managing money with wisdom, patience and discipline."
+}
+
+### 12. FAILURE: empty change (expect 400 "Send at least one field to change.")
+PATCH {{baseUrl}}/products/{{newId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### 13. FAILURE: a book that does not exist (expect 404 NOT_FOUND)
+PATCH {{baseUrl}}/products/99999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "price": 5000 }
+
+### 14. FAILURE: the admin list without a token (expect 401 UNAUTHENTICATED)
+GET {{baseUrl}}/admin/products

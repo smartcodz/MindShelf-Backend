@@ -1,0 +1,206 @@
+@baseUrl = http://localhost:3001/api/v1
+# Change these UUIDs whenever you want a NEW order from requests 3 and 4.
+@key1 = 11111111-aaaa-4bbb-8ccc-000000000001
+@key2 = 22222222-aaaa-4bbb-8ccc-000000000002
+@branchId = 1
+
+### 0A. Log in as ADMIN
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "your-admin-email@example.com", "password": "your-admin-password" }
+
+### 0B. Log in as verified CUSTOMER A
+# @name customerALogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "your-customer-email@example.com", "password": "your-customer-password" }
+
+@tokenAdmin = {{adminLogin.response.body.accessToken}}
+@tokenA = {{customerALogin.response.body.accessToken}}
+
+### 1. Stock of book 9 BEFORE (write the number down)
+GET {{baseUrl}}/products/9
+
+### 2. Customer A orders 2 copies of book 9 (expect 201)
+# @name order1
+POST {{baseUrl}}/orders
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+Idempotency-Key: {{key1}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 9, "quantity": 2 } ] }
+
+@id1 = {{order1.response.body.id}}
+@ref1 = {{order1.response.body.reference}}
+
+### 3. A second order, for the duplicate-reference test (expect 201)
+# @name order2
+POST {{baseUrl}}/orders
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+Idempotency-Key: {{key2}}
+
+{ "branchId": {{branchId}}, "items": [ { "productId": 9, "quantity": 1 } ] }
+
+@id2 = {{order2.response.body.id}}
+
+### NOTE: if the POST /orders answer has no "id" (customers never see ids), read the ids from request 5.
+
+### 4. LIST as admin. Expect 200, X-Total-Count, no-store, rows WITH "id", "customerName", "customerEmail"
+GET {{baseUrl}}/admin/orders
+Authorization: Bearer {{tokenAdmin}}
+
+### 5. FILTER: only pending_payment, search by part of the reference
+GET {{baseUrl}}/admin/orders?status=pending_payment&reference={{ref1}}
+Authorization: Bearer {{tokenAdmin}}
+
+### 6. DETAIL. Expect customer, branch, items, history (1 row), "payment": null
+GET {{baseUrl}}/admin/orders/{{id1}}
+Authorization: Bearer {{tokenAdmin}}
+
+### ---------- Payment verification ----------
+
+### 7. FAILURE: wrong amount. Expect 409 AMOUNT_MISMATCH (use any amount that is NOT the total)
+POST {{baseUrl}}/admin/orders/{{id1}}/payments
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "bankReference": "NIP-TEST-0001", "amount": 1 }
+
+### 8. FAILURE: cannot prepare an unpaid order. Expect 409 PAYMENT_REQUIRED
+PATCH {{baseUrl}}/admin/orders/{{id1}}/status
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "status": "ready_for_pickup" }
+
+### 9. FAILURE: "paid" cannot be set by hand. Expect 400 VALIDATION_ERROR
+PATCH {{baseUrl}}/admin/orders/{{id1}}/status
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "status": "paid" }
+
+### 10. SUCCESS: verify the payment. REPLACE 5000 with the REAL total of order 1 (see request 6).
+###     Expect 201, "status": "paid", "payment" filled, history with 2 rows, "changedBy" = admin id
+POST {{baseUrl}}/admin/orders/{{id1}}/payments
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "bankReference": "nip-test-0001", "amount": 5000, "note": "GTBank, seen at 2pm" }
+
+### 11. FAILURE: pay the same order again. Expect 409 ORDER_NOT_PAYABLE
+POST {{baseUrl}}/admin/orders/{{id1}}/payments
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "bankReference": "NIP-TEST-0002", "amount": 5000 }
+
+### 12. FAILURE: use the SAME bank reference on order 2. REPLACE 2500 with order 2's real total.
+###     Expect 409 BANK_REFERENCE_ALREADY_USED (even in lower case: it is upper-cased)
+POST {{baseUrl}}/admin/orders/{{id2}}/payments
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "bankReference": "nip-test-0001", "amount": 2500 }
+
+### 13. The CUSTOMER now sees it as paid. Expect "status": "paid", "paymentState": "paid", "paidAt" filled, "expiresAt": null
+GET {{baseUrl}}/account/orders/{{ref1}}
+Authorization: Bearer {{tokenA}}
+
+### ---------- Status machine ----------
+
+### 14. FAILURE: skip a step is not possible from paid to collected. Expect 409 INVALID_STATUS_CHANGE
+PATCH {{baseUrl}}/admin/orders/{{id1}}/status
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "status": "collected" }
+
+### 15. SUCCESS: ready for pickup (expect 200)
+PATCH {{baseUrl}}/admin/orders/{{id1}}/status
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "status": "ready_for_pickup" }
+
+### 16. SUCCESS: collected (expect 200)
+PATCH {{baseUrl}}/admin/orders/{{id1}}/status
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "status": "collected" }
+
+### 17. FAILURE: collected is final. Expect 409 INVALID_STATUS_CHANGE
+PATCH {{baseUrl}}/admin/orders/{{id1}}/status
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "status": "cancelled" }
+
+### ---------- Cancel gives the stock back ----------
+
+### 18. Stock of book 9 now (order 2 still holds 1 copy)
+GET {{baseUrl}}/products/9
+
+### 19. SUCCESS: cancel order 2 (expect 200, "status": "cancelled")
+PATCH {{baseUrl}}/admin/orders/{{id2}}/status
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "status": "cancelled" }
+
+### 20. Stock went UP by 1 (compare with request 18)
+GET {{baseUrl}}/products/9
+
+### 21. FAILURE: cancel again. Expect 409 INVALID_STATUS_CHANGE and the stock does NOT go up again
+PATCH {{baseUrl}}/admin/orders/{{id2}}/status
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "status": "cancelled" }
+
+### 22. FAILURE: cannot pay a cancelled order. Expect 409 ORDER_NOT_PAYABLE
+POST {{baseUrl}}/admin/orders/{{id2}}/payments
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "bankReference": "NIP-TEST-0003", "amount": 2500 }
+
+### ---------- Access and validation ----------
+
+### 23. FAILURE: a CUSTOMER token on the admin list. Expect 403 FORBIDDEN
+GET {{baseUrl}}/admin/orders
+Authorization: Bearer {{tokenA}}
+
+### 24. FAILURE: a CUSTOMER tries to verify a payment. Expect 403 FORBIDDEN
+POST {{baseUrl}}/admin/orders/{{id1}}/payments
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{ "bankReference": "NIP-TEST-0009", "amount": 1 }
+
+### 25. FAILURE: no token. Expect 401 UNAUTHENTICATED
+GET {{baseUrl}}/admin/orders
+
+### 26. FAILURE: an order that does not exist. Expect 404 ORDER_NOT_FOUND
+GET {{baseUrl}}/admin/orders/99999
+Authorization: Bearer {{tokenAdmin}}
+
+### 27. FAILURE: bad id. Expect 400 VALIDATION_ERROR
+GET {{baseUrl}}/admin/orders/abc
+Authorization: Bearer {{tokenAdmin}}
+
+### 28. FAILURE: bad query. Expect 400 VALIDATION_ERROR
+GET {{baseUrl}}/admin/orders?status=delivered&pageSize=500&color=red
+Authorization: Bearer {{tokenAdmin}}
+
+### 29. FAILURE: unknown body field (nobody can send a customer id or a verified status). Expect 400
+POST {{baseUrl}}/admin/orders/{{id1}}/payments
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "bankReference": "NIP-TEST-0010", "amount": 1000, "status": "verified" }
